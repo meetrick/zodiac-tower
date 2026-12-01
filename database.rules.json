@@ -6,7 +6,7 @@
         ".indexOn": ["score"],
         "$id": {
           ".write": "!data.exists() && ($mode === 'easy' || $mode === 'expert' || $mode === 'hell')",
-          ".validate": "newData.hasChildren(['name','score','mode','ts']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 10 && newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('score').val() <= 100000 && newData.child('mode').isString() && newData.child('mode').val() === $mode && newData.child('ts').isNumber()"
+          ".validate": "newData.hasChildren(['name','score','mode','ts']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 10 && newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('score').val() % 1 === 0 && (($mode === 'easy' && newData.child('score').val() <= 2500) || ($mode === 'expert' && newData.child('score').val() <= 1500) || ($mode === 'hell' && newData.child('score').val() <= 1000)) && newData.child('mode').isString() && newData.child('mode').val() === $mode && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 60000"
         }
       }
     },
