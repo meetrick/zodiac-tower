@@ -50,6 +50,9 @@
       crashed: 'Crashed~! 💥',
       perfect: 'Perfect!',
       perfectCombo: 'Perfect! x{n}',
+      perfectNice: 'Nice! x{n}',
+      perfectMega: 'Amazing! x{n}',
+      perfectUltra: 'LEGENDARY! x{n}',
       good: 'Good!',
       anon: 'Anon',
       you: 'You',
@@ -122,6 +125,9 @@
       crashed: '와르르~! 💥',
       perfect: 'Perfect!',
       perfectCombo: 'Perfect! x{n}',
+      perfectNice: 'Nice! x{n}',
+      perfectMega: 'Amazing! x{n}',
+      perfectUltra: 'LEGENDARY! x{n}',
       good: 'Good!',
       anon: '무명',
       you: '나',
@@ -735,16 +741,27 @@
       screamVoice(t0 + 0.12, 1.45, 0.18);
     }
 
-    // Perfect sound: Clear, high 'ping' (pitch rises with combo)
+    // Perfect sound: Clear, high 'ping' (pitch/layers rise with combo)
     function perfect(combo) {
       if (!ready()) return;
-      const steps = [0, 2, 4, 7, 9, 12, 14, 16];
-      const base = 1046.5 * Math.pow(2, steps[Math.min(combo - 1, steps.length - 1)] / 12);
+      const steps = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+      const tier = Math.min(combo - 1, steps.length - 1);
+      const base = 1046.5 * Math.pow(2, steps[tier] / 12);
       const t = ac.currentTime;
-      tone({ f: base, t, dur: 0.55, gain: 0.24 });
-      tone({ f: base * 2, t, dur: 0.3, gain: 0.06 });
-      tone({ f: base * 1.5, t: t + 0.08, dur: 0.5, gain: 0.14 });
+      const gainBoost = combo >= 10 ? 1.25 : combo >= 5 ? 1.12 : combo >= 3 ? 1.05 : 1;
+      tone({ f: base, t, dur: 0.55, gain: 0.24 * gainBoost });
+      tone({ f: base * 2, t, dur: 0.3, gain: 0.06 * gainBoost });
+      tone({ f: base * 1.5, t: t + 0.08, dur: 0.5, gain: 0.14 * gainBoost });
       tone({ f: 280, f2: 110, t, dur: 0.12, gain: 0.25 });
+      if (combo >= 3) tone({ type: 'triangle', f: base * 3, t: t + 0.04, dur: 0.22, gain: 0.05 * gainBoost });
+      if (combo >= 5) {
+        tone({ f: base * 1.25, t: t + 0.14, dur: 0.35, gain: 0.1 });
+        noise({ t: t + 0.02, dur: 0.12, gain: 0.08, type: 'highpass', f: 4000, f2: 7000, q: 0.8 });
+      }
+      if (combo >= 10) {
+        tone({ f: base * 2.5, t: t + 0.18, dur: 0.4, gain: 0.08 });
+        tone({ f: base / 2, t: t + 0.1, dur: 0.45, gain: 0.1 });
+      }
     }
 
     // Crash sound: Low, muffled noise
@@ -1405,6 +1422,7 @@
   let camX = 0;
   let camY = 0;
   let shake = 0;
+  let perfectFlash = 0;
 
   let altSunset = 0;     // Sunset/Space ratio based on altitude (for sun/planet display)
   let altSpace = 0;
@@ -1532,6 +1550,7 @@
     combo = 0;
     particles = [];
     floaters = [];
+    perfectFlash = 0;
     spawnTimer = 0;
     spawnMover();
   }
@@ -1645,13 +1664,23 @@
       lean *= 0.45;
       wobble *= 0.35;
       Sound.perfect(combo);
-      burst(landX, landY + S * 0.4, COLORS[n % 12]);
+      const fx = perfectFx(combo);
+      burst(landX, landY + S * 0.4, COLORS[n % 12], fx);
       floaters.push({
-        text: combo > 1 ? t('perfectCombo', { n: combo }) : t('perfect'),
-        x: landX, y: landY - S * 0.9, vy: -S * 0.8, life: 1.1, max: 1.1,
-        size: Math.round(S * 0.42), color: '#FFE45C', stroke: '#C0560A',
+        text: fx.text,
+        x: landX, y: landY - S * 0.9, vy: -S * fx.rise, life: fx.life, max: fx.life,
+        size: Math.round(S * fx.size), color: fx.color, stroke: fx.stroke,
       });
-      cheer(0.6);
+      if (combo >= 3) {
+        floaters.push({
+          text: `x${combo}`,
+          x: landX + S * 0.55, y: landY - S * 0.35, vy: -S * 0.45, life: 0.7, max: 0.7,
+          size: Math.round(S * 0.28), color: '#FFFFFF', stroke: fx.stroke,
+        });
+      }
+      perfectFlash = Math.max(perfectFlash, fx.flash);
+      if (fx.shake) shake = Math.max(shake, S * fx.shake);
+      cheer(fx.cheer);
     } else {
       combo = 0;
       if (n > 0) {
@@ -1738,23 +1767,66 @@
   }
 
   // ===================== EFFECTS =====================
-  function burst(x, y, color) {
-    const palette = [color, '#FFE45C', '#FFFFFF', '#FF9EC7', '#8FE3FF'];
-    for (let i = 0; i < 28; i++) {
+  function perfectFx(combo) {
+    if (combo >= 10) {
+      return {
+        text: t('perfectUltra', { n: combo }),
+        color: '#FF9BFF', stroke: '#7A1FA2', size: 0.58, rise: 1.15, life: 1.45,
+        count: 56, rings: 3, flash: 0.55, shake: 0.08, cheer: 1,
+        palette: ['#FF9BFF', '#FFE45C', '#FFFFFF', '#8FE3FF', '#FF6BD6'],
+      };
+    }
+    if (combo >= 5) {
+      return {
+        text: t('perfectMega', { n: combo }),
+        color: '#FFCF5A', stroke: '#C0560A', size: 0.5, rise: 1.0, life: 1.3,
+        count: 42, rings: 2, flash: 0.38, shake: 0.05, cheer: 0.85,
+        palette: ['#FFCF5A', '#FFFFFF', '#FF9EC7', '#8FE3FF', '#FFE45C'],
+      };
+    }
+    if (combo >= 3) {
+      return {
+        text: t('perfectNice', { n: combo }),
+        color: '#FFE45C', stroke: '#C0560A', size: 0.46, rise: 0.9, life: 1.2,
+        count: 34, rings: 2, flash: 0.22, shake: 0.03, cheer: 0.75,
+        palette: null,
+      };
+    }
+    return {
+      text: combo > 1 ? t('perfectCombo', { n: combo }) : t('perfect'),
+      color: '#FFE45C', stroke: '#C0560A', size: 0.42, rise: 0.8, life: 1.1,
+      count: 28, rings: 1, flash: 0.12, shake: 0, cheer: 0.6,
+      palette: null,
+    };
+  }
+
+  function burst(x, y, color, opts = {}) {
+    const count = opts.count || 28;
+    const rings = opts.rings || 1;
+    const palette = opts.palette || [color, '#FFE45C', '#FFFFFF', '#FF9EC7', '#8FE3FF'];
+    for (let i = 0; i < count; i++) {
       const a = rand(0, TAU);
-      const sp = rand(S * 1.5, S * 5);
+      const sp = rand(S * 1.5, S * (4.2 + Math.min(3, count / 18)));
       particles.push({
         x, y,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp - S * 2,
-        life: rand(0.6, 1.1), max: 1.1,
+        life: rand(0.6, 1.15), max: 1.15,
         color: palette[i % palette.length],
-        size: rand(S * 0.05, S * 0.12),
+        size: rand(S * 0.05, S * (0.1 + Math.min(0.06, count * 0.001))),
         star: i % 2 === 0,
         rot: rand(0, TAU), vr: rand(-6, 6),
       });
     }
-    particles.push({ ring: true, x, y, r: S * 0.3, life: 0.5, max: 0.5 });
+    for (let r = 0; r < rings; r++) {
+      particles.push({
+        ring: true, x, y,
+        r: S * (0.28 + r * 0.18),
+        life: 0.45 + r * 0.12,
+        max: 0.45 + r * 0.12,
+        color: palette[r % palette.length],
+      });
+    }
   }
 
   function cheer(strength) {
@@ -1801,6 +1873,8 @@
     sway = state === STATE.PLAYING ? computeSway() : sway;
     dangerShown += (danger() - dangerShown) * damp(6, dt);
     shake *= Math.exp(-6 * dt);
+    perfectFlash *= Math.exp(-7 * dt);
+    if (perfectFlash < 0.01) perfectFlash = 0;
 
     for (let i = blocks.length - 1; i >= Math.max(0, blocks.length - 3); i--) {
       blocks[i].squash = Math.max(0, blocks[i].squash - dt * 4);
@@ -2537,7 +2611,7 @@
       const a = clamp(p.life / p.max, 0, 1);
       ctx.globalAlpha = a;
       if (p.ring) {
-        ctx.strokeStyle = '#FFF3A0';
+        ctx.strokeStyle = p.color || '#FFF3A0';
         ctx.lineWidth = S * 0.08 * a;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, TAU);
@@ -3095,6 +3169,10 @@
     else if (state === STATE.SELECT) drawSelect();
     else if (state === STATE.PLAYING) drawHUD();
     else drawGameOver();
+    if (perfectFlash > 0) {
+      ctx.fillStyle = `rgba(255, 235, 160, ${0.22 * perfectFlash})`;
+      ctx.fillRect(0, 0, W, H);
+    }
     drawLangButton();
     drawMuteButton();
   }
