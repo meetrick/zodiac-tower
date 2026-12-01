@@ -40,6 +40,7 @@ Rules summary:
 - Only `easy` / `expert` / `hell` mode paths are allowed.
 - Each record must include `name` (1–10 chars), `score` (0–100000), `mode` (must match the path), and `ts`.
 - Scores are indexed by `score` for top-N queries.
+- `/stats/views` is a public visit counter: readable by anyone, writable only as +1 increments. The title screen shows this count (once per browser tab session).
 
 This is the same client-side submit pattern as Stick Brawl: convenient for friends and family, but determined players can still post fake scores because there is no auth server.
 

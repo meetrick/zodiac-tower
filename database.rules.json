@@ -9,6 +9,12 @@
           ".validate": "newData.hasChildren(['name','score','mode','ts']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 10 && newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('score').val() <= 100000 && newData.child('mode').isString() && newData.child('mode').val() === $mode && newData.child('ts').isNumber()"
         }
       }
+    },
+    "stats": {
+      "views": {
+        ".read": true,
+        ".write": "newData.isNumber() && newData.val() == Math.floor(newData.val()) && newData.val() >= 0 && (!data.exists() || newData.val() === data.val() + 1)"
+      }
     }
   }
 }
