@@ -99,6 +99,14 @@
       html_noscript: 'JavaScript is required to play this game.',
       html_desc: 'A one-button casual game where you stack the 12 Zodiac animals all the way to space',
       views: '👁 {n} visits',
+      html_share: '📤 Share',
+      shareLine: 'Stacked the zodiac all the way up!',
+      shareLineZero: 'The tower fell before it even began…',
+      shareText: 'I reached Floor {n} on Zodiac Tower ({icon} {mode})! Can you beat me?',
+      shareTextZero: 'I just crashed on Zodiac Tower ({icon} {mode}). Your turn!',
+      shareDone: 'Shared!',
+      shareCopied: 'Copied to clipboard. Paste it anywhere!',
+      shareFail: 'Could not share. Copy the link from the address bar.',
     },
     ko: {
       subtitle: '십이지 타워',
@@ -163,6 +171,14 @@
       html_noscript: '이 게임을 하려면 JavaScript를 켜 주세요.',
       html_desc: '십이지 동물을 차곡차곡 쌓아 우주까지 올라가는 원버튼 캐주얼 게임',
       views: '👁 조회 {n}',
+      html_share: '📤 공유하기',
+      shareLine: '십이지를 우주까지 쌓아올렸어요!',
+      shareLineZero: '시작하자마자 와르르…',
+      shareText: '십이지 타워에서 {n}층까지 올라갔어요 ({icon} {mode})! 넘어볼래요?',
+      shareTextZero: '십이지 타워에서 바로 무너졌어요 ({icon} {mode}). 한번 도전해 봐요!',
+      shareDone: '공유했어요!',
+      shareCopied: '문구를 복사했어요. 원하는 곳에 붙여넣기 하세요!',
+      shareFail: '공유에 실패했어요. 주소창 링크를 복사해 주세요.',
     },
   };
 
@@ -215,6 +231,8 @@
   // Firebase Realtime Database URL (README의 "전체 랭킹 설정" 참고). 비어 있으면 전체 랭킹은 비활성.
   const RANK_DB_URL = 'https://zodiac-tower-default-rtdb.europe-west1.firebasedatabase.app';
   const RANK_SIZE = 20;
+  const SHARE_URL = 'https://meetrick.github.io/zodiac-tower/';
+  const ZODIAC_EMOJI = ['🐭', '🐮', '🐯', '🐰', '🐲', '🐍', '🐴', '🐑', '🐵', '🐔', '🐶', '🐷'];
   const NAME_KEY = 'zodiacTower.name';
   const LAST_RANK_KEY = 'zodiacTower.lastRank';
   const VIEW_SESSION_KEY = 'zodiacTower.viewed';
@@ -236,14 +254,20 @@
     LANG = LANG === 'ko' ? 'en' : 'ko';
     storage.set(LANG_KEY, LANG);
     applyHtmlI18n();
-    if (resultShown && !els.result.classList.contains('hidden')) showResultOverlay();
-    if (!els.rank.classList.contains('hidden')) buildRankOverlay();
+    if (typeof resultShown !== 'undefined' && resultShown && els.result && !els.result.classList.contains('hidden')) {
+      showResultOverlay();
+    }
+    if (els.rank && !els.rank.classList.contains('hidden')) buildRankOverlay();
   }
 
   function applyHtmlI18n() {
     document.documentElement.lang = LANG;
+    const descText = t('html_desc');
     const desc = document.querySelector('meta[name="description"]');
-    if (desc) desc.setAttribute('content', t('html_desc'));
+    if (desc) desc.setAttribute('content', descText);
+    document.querySelectorAll('meta[property="og:description"], meta[name="twitter:description"]').forEach((el) => {
+      el.setAttribute('content', descText);
+    });
     const canvas = $('game');
     if (canvas) canvas.setAttribute('aria-label', t('html_canvas'));
     const fab = $('rankOpenBtn');
@@ -252,8 +276,10 @@
     if (nameLabel) nameLabel.textContent = t('html_name');
     const nameInput = $('resultName');
     if (nameInput) nameInput.placeholder = t('html_namePh');
+    const share = $('resultShare');
+    if (share) share.textContent = t('html_share');
     const save = $('resultSave');
-    if (save) save.textContent = t('html_submit');
+    if (save) save.textContent = (typeof resultSaved !== 'undefined' && resultSaved) ? t('saved') : t('html_submit');
     const rank = $('resultRank');
     if (rank) rank.textContent = t('html_rank');
     const retry = $('resultRetry');
@@ -1419,8 +1445,14 @@
     resultMode: $('resultMode'),
     resultScore: $('resultScore'),
     resultBest: $('resultBest'),
+    shareCard: $('shareCard'),
+    shareEmoji: $('shareEmoji'),
+    shareFloor: $('shareFloor'),
+    shareMode: $('shareMode'),
+    shareLine: $('shareLine'),
     resultName: $('resultName'),
     resultMsg: $('resultMsg'),
+    resultShare: $('resultShare'),
     resultSave: $('resultSave'),
     resultRank: $('resultRank'),
     resultRetry: $('resultRetry'),
@@ -2816,6 +2848,64 @@
     ctx.restore();
   }
 
+  function resultAnimalEmoji() {
+    if (finalScore <= 0) return ZODIAC_EMOJI[0];
+    return ZODIAC_EMOJI[(finalScore - 1) % 12];
+  }
+
+  function fillShareCard() {
+    const m = mode();
+    const mt = modeText(m);
+    els.shareEmoji.textContent = resultAnimalEmoji();
+    els.shareFloor.textContent = t('floor', { n: finalScore });
+    els.shareMode.textContent = `${m.icon} ${mt.name}`;
+    els.shareLine.textContent = finalScore > 0 ? t('shareLine') : t('shareLineZero');
+  }
+
+  function buildSharePayload() {
+    const m = mode();
+    const mt = modeText(m);
+    const text = finalScore > 0
+      ? t('shareText', { n: finalScore, icon: m.icon, mode: mt.name })
+      : t('shareTextZero', { icon: m.icon, mode: mt.name });
+    return { title: 'Zodiac Tower', text, url: SHARE_URL };
+  }
+
+  async function shareResult() {
+    const payload = buildSharePayload();
+    const full = `${payload.text}\n${payload.url}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share(payload);
+        els.resultMsg.textContent = t('shareDone');
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(full);
+        els.resultMsg.textContent = t('shareCopied');
+        return;
+      }
+    } catch (e) { /* fall through */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = full;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      els.resultMsg.textContent = ok ? t('shareCopied') : t('shareFail');
+    } catch (e) {
+      els.resultMsg.textContent = t('shareFail');
+    }
+  }
+
   function showResultOverlay() {
     resultShown = true;
     uiBusy = true;
@@ -2828,6 +2918,8 @@
     els.resultBest.textContent = newBest && finalScore > 0
       ? t('newDeviceBest')
       : t('deviceBestFloor', { n: bests[modeIdx] });
+    fillShareCard();
+    els.resultShare.textContent = t('html_share');
     els.resultName.value = storage.get(NAME_KEY) || '';
     els.resultName.disabled = finalScore <= 0 || resultSaved;
     els.resultSave.disabled = finalScore <= 0 || resultSaved;
@@ -3094,6 +3186,11 @@
   els.fab.addEventListener('click', (e) => {
     e.stopPropagation();
     openRankOverlay(mode().id);
+  });
+  els.resultShare.addEventListener('click', () => {
+    Sound.unlock();
+    Sound.click();
+    shareResult();
   });
   els.resultSave.addEventListener('click', () => {
     Sound.unlock();

@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Zodiac Tower</title>
   <meta name="description" content="A one-button casual game where you stack the 12 Zodiac animals all the way to space">
+  <link rel="canonical" href="https://meetrick.github.io/zodiac-tower/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Zodiac Tower">
+  <meta property="og:title" content="Zodiac Tower">
+  <meta property="og:description" content="A one-button casual game where you stack the 12 Zodiac animals all the way to space">
+  <meta property="og:url" content="https://meetrick.github.io/zodiac-tower/">
+  <meta property="og:image" content="https://meetrick.github.io/zodiac-tower/icon.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Zodiac Tower">
+  <meta name="twitter:description" content="A one-button casual game where you stack the 12 Zodiac animals all the way to space">
+  <meta name="twitter:image" content="https://meetrick.github.io/zodiac-tower/icon.png">
 
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#000000">
@@ -16,8 +27,8 @@
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="icon" href="icon.png">
 
-  <link rel="stylesheet" href="style.css?v=6">
-  <script src="script.js?v=6" defer></script>
+  <link rel="stylesheet" href="style.css?v=7">
+  <script src="script.js?v=7" defer></script>
 </head>
 <body>
   <canvas id="game" aria-label="Zodiac Tower game"></canvas>
@@ -31,12 +42,20 @@
       <div id="resultMode" class="mode-chip"></div>
       <div id="resultScore" class="score">Floor 0</div>
       <p id="resultBest" class="sub"></p>
+      <div id="shareCard" class="share-card" aria-hidden="true">
+        <div class="share-brand">Zodiac Tower</div>
+        <div id="shareEmoji" class="share-emoji">🐭</div>
+        <div id="shareFloor" class="share-floor">Floor 0</div>
+        <div id="shareMode" class="share-mode"></div>
+        <p id="shareLine" class="share-line"></p>
+      </div>
       <label class="field">
         <span>Name</span>
         <input id="resultName" type="text" maxlength="10" autocomplete="nickname" enterkeyhint="done" placeholder="Enter a name">
       </label>
       <p id="resultMsg" class="msg"></p>
       <div class="actions">
+        <button type="button" id="resultShare" class="btn">📤 Share</button>
         <button type="button" id="resultSave" class="btn primary">Submit score</button>
         <button type="button" id="resultRank" class="btn">🏆 Global ranking</button>
         <button type="button" id="resultRetry" class="btn">Play again</button>
