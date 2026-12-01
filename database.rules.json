@@ -13,7 +13,7 @@
     "stats": {
       "views": {
         ".read": true,
-        ".write": "newData.isNumber() && newData.val() == Math.floor(newData.val()) && newData.val() >= 0 && (!data.exists() || newData.val() === data.val() + 1)"
+        ".write": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && (!data.exists() || newData.val() === data.val() + 1)"
       }
     }
   }
