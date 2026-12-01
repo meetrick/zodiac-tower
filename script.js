@@ -102,6 +102,9 @@
       html_noscript: 'JavaScript is required to play this game.',
       html_desc: 'A one-button casual game where you stack the 12 Zodiac animals all the way to space',
       views: '👁 {n} visits',
+      dailyBest: 'Today best: Floor {n}',
+      weeklyBest: 'This week: Floor {n}',
+      newBadge: 'New stamp!',
       ms_10: '🌱 Floor 10!',
       ms_25: '🌤️ Morning meadow cleared!',
       ms_50: '🌿 Meadow conquered!',
@@ -195,6 +198,9 @@
       html_noscript: '이 게임을 하려면 JavaScript를 켜 주세요.',
       html_desc: '십이지 동물을 차곡차곡 쌓아 우주까지 올라가는 원버튼 캐주얼 게임',
       views: '👁 조회 {n}',
+      dailyBest: '오늘 최고 {n}층',
+      weeklyBest: '이번 주 최고 {n}층',
+      newBadge: '새 도장!',
       ms_10: '🌱 10층!',
       ms_25: '🌤️ 아침 초원 돌파!',
       ms_50: '🌿 초원 정복!',
@@ -278,6 +284,9 @@
   const NAME_KEY = 'zodiacTower.name';
   const LAST_RANK_KEY = 'zodiacTower.lastRank';
   const VIEW_SESSION_KEY = 'zodiacTower.viewed';
+  const BADGE_KEY = 'zodiacTower.badges';
+  const DAILY_KEY = 'zodiacTower.daily';
+  const WEEKLY_KEY = 'zodiacTower.weekly';
 
   const STATE = { PROLOGUE: 'PROLOGUE', SELECT: 'SELECT', PLAYING: 'PLAYING', GAMEOVER: 'GAMEOVER' };
 
@@ -388,6 +397,84 @@
     },
     last() {
       try { return JSON.parse(storage.get(LAST_RANK_KEY) || 'null'); } catch (e) { return null; }
+    },
+  };
+
+  const dayKey = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const weekKey = () => {
+    const d = new Date();
+    const utc = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const dayNum = utc.getUTCDay() || 7;
+    utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+    const week = Math.ceil((((utc - yearStart) / 86400000) + 1) / 7);
+    return `${utc.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+  };
+
+  const Progress = {
+    loadPeriod(key, currentId) {
+      try {
+        const raw = JSON.parse(storage.get(key) || 'null');
+        if (!raw || raw.id !== currentId || !Array.isArray(raw.bests)) {
+          return { id: currentId, bests: MODES.map(() => 0) };
+        }
+        return {
+          id: currentId,
+          bests: MODES.map((_, i) => parseInt(raw.bests[i], 10) || 0),
+        };
+      } catch (e) {
+        return { id: currentId, bests: MODES.map(() => 0) };
+      }
+    },
+    savePeriod(key, data) {
+      storage.set(key, JSON.stringify(data));
+    },
+    loadBadges() {
+      try {
+        const arr = JSON.parse(storage.get(BADGE_KEY) || '[]');
+        return new Set((Array.isArray(arr) ? arr : []).map((n) => parseInt(n, 10)).filter((n) => Number.isFinite(n)));
+      } catch (e) {
+        return new Set();
+      }
+    },
+    saveBadges(set) {
+      storage.set(BADGE_KEY, JSON.stringify([...set].sort((a, b) => a - b)));
+    },
+    recordRun(modeIndex, score) {
+      const daily = this.loadPeriod(DAILY_KEY, dayKey());
+      const weekly = this.loadPeriod(WEEKLY_KEY, weekKey());
+      let dailyBest = false;
+      let weeklyBest = false;
+      if (score > (daily.bests[modeIndex] || 0)) {
+        daily.bests[modeIndex] = score;
+        dailyBest = true;
+        this.savePeriod(DAILY_KEY, daily);
+      }
+      if (score > (weekly.bests[modeIndex] || 0)) {
+        weekly.bests[modeIndex] = score;
+        weeklyBest = true;
+        this.savePeriod(WEEKLY_KEY, weekly);
+      }
+      const badges = this.loadBadges();
+      const unlocked = [];
+      MILESTONES.forEach((m) => {
+        if (score >= m.floor && !badges.has(m.floor)) {
+          badges.add(m.floor);
+          unlocked.push(m);
+        }
+      });
+      if (unlocked.length) this.saveBadges(badges);
+      return {
+        daily: daily.bests[modeIndex] || 0,
+        weekly: weekly.bests[modeIndex] || 0,
+        dailyBest,
+        weeklyBest,
+        unlocked,
+        badges,
+      };
     },
   };
 
@@ -1512,6 +1599,7 @@
   let flyerTimer = 1;
   let reachedMilestones = new Set();
   let lastMilestone = null;
+  let runProgress = null;
 
   let bodies = [];       // Physical bodies upon collapse
   let goT = 0;
@@ -1540,6 +1628,8 @@
     resultMode: $('resultMode'),
     resultScore: $('resultScore'),
     resultBest: $('resultBest'),
+    resultDaily: $('resultDaily'),
+    resultBadges: $('resultBadges'),
     shareCard: $('shareCard'),
     shareEmoji: $('shareEmoji'),
     shareFloor: $('shareFloor'),
@@ -1871,6 +1961,18 @@
       mode: mode().id,
       ts: Date.now(),
     };
+    runProgress = Progress.recordRun(modeIdx, finalScore);
+    if (runProgress.unlocked.length) {
+      const newest = runProgress.unlocked[runProgress.unlocked.length - 1];
+      pushHudFloater({
+        text: `${t('newBadge')} ${t(newest.key)}`,
+        life: 2.0,
+        size: Math.round(clamp(W * 0.045, 14, 20)),
+        color: '#FFE08A',
+        stroke: '#8A4A00',
+        y: safeTop + H * 0.22,
+      });
+    }
     updateFab();
   }
 
@@ -3163,7 +3265,9 @@
       ctx.fillStyle = '#FFFFFF';
       ctx.fill();
       drawText(mt.tier, chipX + chipW / 2, chipY + chipH / 2, Math.round(chipH * 0.62), shade(m.color, -0.25), { weight: 900 });
-      drawText(t('best', { n: bests[i] }), chipX + chipW / 2, b.y + b.h * 0.7, Math.round(b.h * 0.18), '#FFFFFF', { weight: 800, maxWidth: chipW + b.h * 0.1 });
+      const today = Progress.loadPeriod(DAILY_KEY, dayKey()).bests[i] || 0;
+      drawText(t('best', { n: bests[i] }), chipX + chipW / 2, b.y + b.h * 0.62, Math.round(b.h * 0.16), '#FFFFFF', { weight: 800, maxWidth: chipW + b.h * 0.1 });
+      drawText(t('dailyBest', { n: today }), chipX + chipW / 2, b.y + b.h * 0.82, Math.round(b.h * 0.13), 'rgba(255,255,255,0.9)', { weight: 700, maxWidth: chipW + b.h * 0.15 });
       ctx.restore();
     });
 
@@ -3349,6 +3453,18 @@
     els.resultBest.textContent = newBest && finalScore > 0
       ? t('newDeviceBest')
       : t('deviceBestFloor', { n: bests[modeIdx] });
+    const dailyN = runProgress ? runProgress.daily : (Progress.loadPeriod(DAILY_KEY, dayKey()).bests[modeIdx] || 0);
+    const weeklyN = runProgress ? runProgress.weekly : (Progress.loadPeriod(WEEKLY_KEY, weekKey()).bests[modeIdx] || 0);
+    els.resultDaily.textContent = `${t('dailyBest', { n: dailyN })} · ${t('weeklyBest', { n: weeklyN })}`;
+    const badges = Progress.loadBadges();
+    const unlockedNow = new Set((runProgress && runProgress.unlocked || []).map((m) => m.floor));
+    els.resultBadges.innerHTML = '';
+    MILESTONES.filter((m) => badges.has(m.floor)).slice(-8).forEach((m) => {
+      const chip = document.createElement('span');
+      chip.className = 'badge-chip' + (unlockedNow.has(m.floor) ? ' new' : '');
+      chip.textContent = t(m.key).replace(/!$/, '');
+      els.resultBadges.appendChild(chip);
+    });
     fillShareCard();
     els.resultShare.textContent = t('html_share');
     els.resultName.value = storage.get(NAME_KEY) || '';
