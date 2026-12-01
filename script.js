@@ -131,6 +131,7 @@
       shareDone: 'Shared!',
       shareCopied: 'Copied to clipboard. Paste it anywhere!',
       shareFail: 'Could not share. Copy the link from the address bar.',
+      scoreRejected: 'That score looks invalid for this mode, so it was not submitted.',
     },
     ko: {
       subtitle: '십이지 타워',
@@ -227,6 +228,7 @@
       shareDone: '공유했어요!',
       shareCopied: '문구를 복사했어요. 원하는 곳에 붙여넣기 하세요!',
       shareFail: '공유에 실패했어요. 주소창 링크를 복사해 주세요.',
+      scoreRejected: '이 난이도에 맞지 않는 점수로 보여서 제출하지 않았어요.',
     },
   };
 
@@ -281,6 +283,9 @@
   const RANK_SIZE = 20;
   const SHARE_URL = 'https://meetrick.github.io/zodiac-tower/';
   const ZODIAC_EMOJI = ['🐭', '🐮', '🐯', '🐰', '🐲', '🐍', '🐴', '🐑', '🐵', '🐔', '🐶', '🐷'];
+  // Soft caps for ranking submissions (also mirrored in database.rules.json).
+  const SCORE_CAPS = { easy: 2500, expert: 1500, hell: 1000 };
+  const MIN_MS_PER_FLOOR = 180; // Reject impossibly fast climbs client-side.
   const NAME_KEY = 'zodiacTower.name';
   const LAST_RANK_KEY = 'zodiacTower.lastRank';
   const VIEW_SESSION_KEY = 'zodiacTower.viewed';
@@ -355,13 +360,34 @@
   };
 
   // ===================== 전체 랭킹 (Firebase Realtime Database REST) =====================
+  const scoreCap = (modeId) => SCORE_CAPS[modeId] || SCORE_CAPS.easy;
+
   const Rank = {
     enabled() { return !!RANK_DB_URL; },
     path(modeId) { return `${RANK_DB_URL}/tower/${modeId}.json`; },
+    plausible(modeId, score, startedAt) {
+      const raw = Number(score);
+      const n = Math.floor(raw);
+      if (!Number.isFinite(raw) || !Number.isFinite(n) || n <= 0 || raw !== n) return false;
+      if (n > scoreCap(modeId)) return false;
+      if (startedAt > 0) {
+        const elapsed = Date.now() - startedAt;
+        if (elapsed < n * MIN_MS_PER_FLOOR) return false;
+      }
+      return true;
+    },
     async push(modeId, rec) {
       if (!this.enabled()) return false;
+      const score = Math.floor(Number(rec.score));
+      if (!this.plausible(modeId, score, rec.startedAt || 0)) return false;
+      const payload = {
+        name: cleanName(rec.name),
+        score,
+        mode: modeId,
+        ts: Number.isFinite(rec.ts) ? rec.ts : Date.now(),
+      };
       try {
-        const res = await fetch(this.path(modeId), { method: 'POST', body: JSON.stringify(rec) });
+        const res = await fetch(this.path(modeId), { method: 'POST', body: JSON.stringify(payload) });
         return res.ok;
       } catch (e) { return false; }
     },
@@ -1600,6 +1626,7 @@
   let reachedMilestones = new Set();
   let lastMilestone = null;
   let runProgress = null;
+  let runStartedAt = 0;
 
   let bodies = [];       // Physical bodies upon collapse
   let goT = 0;
@@ -1755,6 +1782,7 @@
     }
     hideOverlays();
     resetRun();
+    runStartedAt = Date.now();
     state = STATE.PLAYING;
     Sound.startBgm(0, mode().tempo);
     updateFab();
@@ -1960,6 +1988,7 @@
       score: finalScore,
       mode: mode().id,
       ts: Date.now(),
+      startedAt: runStartedAt,
     };
     runProgress = Progress.recordRun(modeIdx, finalScore);
     if (runProgress.unlocked.length) {
@@ -3483,8 +3512,21 @@
     if (!resultRecord || resultSaved || finalScore <= 0) return;
     const name = cleanName(els.resultName.value);
     storage.set(NAME_KEY, name);
-    const rec = { ...resultRecord, name, score: finalScore, mode: mode().id, ts: Date.now() };
+    const rec = {
+      ...resultRecord,
+      name,
+      score: finalScore,
+      mode: mode().id,
+      ts: Date.now(),
+      startedAt: resultRecord.startedAt || runStartedAt,
+    };
     resultRecord = rec;
+
+    if (Rank.enabled() && !Rank.plausible(mode().id, rec.score, rec.startedAt)) {
+      els.resultMsg.textContent = t('scoreRejected');
+      return;
+    }
+
     resultSaved = true;
     els.resultSave.disabled = true;
     els.resultName.disabled = true;

@@ -38,7 +38,8 @@ Rules summary:
 - Anyone can **read** scores under `/tower/{easy|expert|hell}`.
 - Anyone can **add** a new score (`POST`), but cannot edit or delete existing ones.
 - Only `easy` / `expert` / `hell` mode paths are allowed.
-- Each record must include `name` (1–10 chars), `score` (0–100000), `mode` (must match the path), and `ts`.
+- Each record must include `name` (1–10 chars), integer `score`, `mode` (must match the path), and `ts`.
+- Score caps: easy ≤ 2500, expert ≤ 1500, hell ≤ 1000. The client also rejects impossibly fast climbs.
 - Scores are indexed by `score` for top-N queries.
 - `/stats/views` is a public visit counter: readable by anyone, writable only as +1 increments. The title screen shows this count (once per browser tab session).
 
