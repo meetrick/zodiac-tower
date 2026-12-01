@@ -98,6 +98,7 @@
       html_canvas: 'Zodiac Tower game',
       html_noscript: 'JavaScript is required to play this game.',
       html_desc: 'A one-button casual game where you stack the 12 Zodiac animals all the way to space',
+      views: '👁 {n} visits',
     },
     ko: {
       subtitle: '십이지 타워',
@@ -161,6 +162,7 @@
       html_canvas: 'Zodiac Tower 게임 화면',
       html_noscript: '이 게임을 하려면 JavaScript를 켜 주세요.',
       html_desc: '십이지 동물을 차곡차곡 쌓아 우주까지 올라가는 원버튼 캐주얼 게임',
+      views: '👁 조회 {n}',
     },
   };
 
@@ -215,6 +217,7 @@
   const RANK_SIZE = 20;
   const NAME_KEY = 'zodiacTower.name';
   const LAST_RANK_KEY = 'zodiacTower.lastRank';
+  const VIEW_SESSION_KEY = 'zodiacTower.viewed';
 
   const STATE = { PROLOGUE: 'PROLOGUE', SELECT: 'SELECT', PLAYING: 'PLAYING', GAMEOVER: 'GAMEOVER' };
 
@@ -317,6 +320,55 @@
     },
     last() {
       try { return JSON.parse(storage.get(LAST_RANK_KEY) || 'null'); } catch (e) { return null; }
+    },
+  };
+
+  // Page views counter (Firebase /stats/views). Counts once per browser tab session.
+  let viewCount = null;
+  const Views = {
+    path() { return `${RANK_DB_URL}/stats/views.json`; },
+    format(n) {
+      try {
+        return Number(n).toLocaleString(LANG === 'ko' ? 'ko-KR' : 'en-US');
+      } catch (e) {
+        return String(n);
+      }
+    },
+    async read() {
+      if (!RANK_DB_URL) return null;
+      try {
+        const res = await fetch(this.path());
+        if (!res.ok) return null;
+        const data = await res.json();
+        return Number.isFinite(data) ? data : 0;
+      } catch (e) { return null; }
+    },
+    async bump() {
+      if (!RANK_DB_URL) return null;
+      try {
+        const res = await fetch(this.path(), {
+          method: 'PUT',
+          body: JSON.stringify({ '.sv': { increment: 1 } }),
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return Number.isFinite(data) ? data : null;
+      } catch (e) { return null; }
+    },
+    async track() {
+      if (!RANK_DB_URL) return;
+      let counted = false;
+      try { counted = sessionStorage.getItem(VIEW_SESSION_KEY) === '1'; } catch (e) { /* ignore */ }
+      if (!counted) {
+        const n = await this.bump();
+        if (n != null) {
+          viewCount = n;
+          try { sessionStorage.setItem(VIEW_SESSION_KEY, '1'); } catch (e) { /* ignore */ }
+          return;
+        }
+      }
+      const n = await this.read();
+      if (n != null) viewCount = n;
     },
   };
 
@@ -789,6 +841,7 @@
   let groundY = 0;     // Ground surface (world y)
   let baseTopY = 0;    // Pedestal top (world y)
   let safeTop = 0;
+  let safeBottom = 0;
 
   let sprites = [];
   let scaredSprites = [];
@@ -817,7 +870,9 @@
     BW = Math.round(S * BLOCK_RATIO);
     groundY = H * 0.82;
     baseTopY = groundY - S * 0.35;
-    safeTop = parseFloat(getComputedStyle(safeProbe).paddingTop) || 0;
+    const probeStyle = getComputedStyle(safeProbe);
+    safeTop = parseFloat(probeStyle.paddingTop) || 0;
+    safeBottom = parseFloat(probeStyle.paddingBottom) || 0;
 
     buildSprites();
     buildGradients();
@@ -2560,6 +2615,16 @@
       drawText(t('tapStart'), W / 2, H * 0.43 + size * 1.8, Math.round(size * 0.72), '#FFFFFF', { stroke: 'rgba(30,10,60,0.5)' });
       ctx.globalAlpha = 1;
     }
+
+    if (viewCount != null) {
+      const label = t('views', { n: Views.format(viewCount) });
+      const vs = Math.round(clamp(W * 0.04, 13, 18));
+      drawText(label, W / 2, H - safeBottom - vs * 1.4, vs, 'rgba(255,255,255,0.78)', {
+        stroke: 'rgba(30,10,60,0.35)',
+        strokeWidth: 3,
+        weight: 700,
+      });
+    }
   }
 
   function selectButtons() {
@@ -3072,5 +3137,6 @@
   applyHtmlI18n();
   resize();
   updateFab();
+  Views.track();
   requestAnimationFrame(frame);
 })();
