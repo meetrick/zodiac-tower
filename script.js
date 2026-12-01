@@ -102,6 +102,24 @@
       html_noscript: 'JavaScript is required to play this game.',
       html_desc: 'A one-button casual game where you stack the 12 Zodiac animals all the way to space',
       views: '👁 {n} visits',
+      ms_10: '🌱 Floor 10!',
+      ms_25: '🌤️ Morning meadow cleared!',
+      ms_50: '🌿 Meadow conquered!',
+      ms_51: '🌅 Entered the sunset!',
+      ms_75: '🌇 Sunset mid-climb!',
+      ms_100: '💯 Floor 100!',
+      ms_120: '🌆 Edge of dusk!',
+      ms_121: '🚀 Entered space!',
+      ms_150: '🛰 Near-orbit climb!',
+      ms_175: '✨ Star highway!',
+      ms_200: '🌌 Deep space ahead!',
+      ms_250: '🪐 Outer lane!',
+      ms_300: '☄ Floor 300!',
+      ms_350: '🌈 Aurora zone!',
+      ms_400: '💫 Floor 400!',
+      ms_500: '🌠 Halfway to legend!',
+      ms_750: '🌑 Abyss approach!',
+      ms_1000: '👑 Floor 1000 — Legendary!',
       html_share: '📤 Share',
       shareLine: 'Stacked the zodiac all the way up!',
       shareLineZero: 'The tower fell before it even began…',
@@ -177,6 +195,24 @@
       html_noscript: '이 게임을 하려면 JavaScript를 켜 주세요.',
       html_desc: '십이지 동물을 차곡차곡 쌓아 우주까지 올라가는 원버튼 캐주얼 게임',
       views: '👁 조회 {n}',
+      ms_10: '🌱 10층!',
+      ms_25: '🌤️ 아침 초원 돌파!',
+      ms_50: '🌿 초원 정복!',
+      ms_51: '🌅 노을 세계에 진입!',
+      ms_75: '🌇 노을 중반!',
+      ms_100: '💯 100층!',
+      ms_120: '🌆 황혼의 끝!',
+      ms_121: '🚀 우주에 진입!',
+      ms_150: '🛰 근지구 궤도!',
+      ms_175: '✨ 별의 고속도로!',
+      ms_200: '🌌 심우주로!',
+      ms_250: '🪐 외곽 항로!',
+      ms_300: '☄ 300층!',
+      ms_350: '🌈 오로라 구간!',
+      ms_400: '💫 400층!',
+      ms_500: '🌠 전설까지 절반!',
+      ms_750: '🌑 심연 접근!',
+      ms_1000: '👑 1000층 — 전설!',
       html_share: '📤 공유하기',
       shareLine: '십이지를 우주까지 쌓아올렸어요!',
       shareLineZero: '시작하자마자 와르르…',
@@ -889,8 +925,13 @@
   let sprites = [];
   let scaredSprites = [];
   let gradField;
+  let gradDay;
   let gradSunset;
   let gradSpace;
+  let gradDeep;
+  let gradAurora;
+  let gradNebula;
+  let gradAbyss;
   let gradGround;
 
   let clouds = [];
@@ -1339,6 +1380,11 @@
     gradField.addColorStop(0.65, '#9EDBFF');
     gradField.addColorStop(1, '#D8F3FF');
 
+    gradDay = ctx.createLinearGradient(0, 0, 0, H);
+    gradDay.addColorStop(0, '#2F9FFF');
+    gradDay.addColorStop(0.55, '#7EC8FF');
+    gradDay.addColorStop(1, '#C8EBFF');
+
     gradSunset = ctx.createLinearGradient(0, 0, 0, H);
     gradSunset.addColorStop(0, '#3A1D6E');
     gradSunset.addColorStop(0.45, '#C24A7A');
@@ -1349,6 +1395,28 @@
     gradSpace.addColorStop(0, '#02021A');
     gradSpace.addColorStop(0.6, '#0A1040');
     gradSpace.addColorStop(1, '#141A5C');
+
+    gradDeep = ctx.createLinearGradient(0, 0, 0, H);
+    gradDeep.addColorStop(0, '#050018');
+    gradDeep.addColorStop(0.55, '#1A0B3F');
+    gradDeep.addColorStop(1, '#2A1460');
+
+    gradAurora = ctx.createLinearGradient(0, 0, 0, H);
+    gradAurora.addColorStop(0, '#041428');
+    gradAurora.addColorStop(0.4, '#0B3B4A');
+    gradAurora.addColorStop(0.7, '#1F5B3A');
+    gradAurora.addColorStop(1, '#3A1F6B');
+
+    gradNebula = ctx.createLinearGradient(0, 0, 0, H);
+    gradNebula.addColorStop(0, '#120018');
+    gradNebula.addColorStop(0.45, '#4A1060');
+    gradNebula.addColorStop(0.75, '#8A2058');
+    gradNebula.addColorStop(1, '#2A1048');
+
+    gradAbyss = ctx.createLinearGradient(0, 0, 0, H);
+    gradAbyss.addColorStop(0, '#000008');
+    gradAbyss.addColorStop(0.65, '#070714');
+    gradAbyss.addColorStop(1, '#101028');
 
     gradGround = ctx.createLinearGradient(0, groundY, 0, groundY + H * 0.5);
     gradGround.addColorStop(0, '#86DB62');
@@ -1426,15 +1494,24 @@
 
   let altSunset = 0;     // Sunset/Space ratio based on altitude (for sun/planet display)
   let altSpace = 0;
+  let altDay = 0;
+  let altDusk = 0;
+  let altDeep = 0;
+  let altAurora = 0;
+  let altNebula = 0;
+  let altAbyss = 0;
   let twilight = 1;      // Evening sky ratio in menu screen
   let mixSunset = 0.65;  // Actual sky color mix
   let mixSpace = 0.4;
 
   let particles = [];
   let floaters = [];
+  let hudFloaters = [];
   let shootingStars = [];
   let flyers = [];       // Birds, planes, skydivers, balloons, satellites, UFOs passing in the background
   let flyerTimer = 1;
+  let reachedMilestones = new Set();
+  let lastMilestone = null;
 
   let bodies = [];       // Physical bodies upon collapse
   let goT = 0;
@@ -1505,6 +1582,28 @@
     return f <= 50 ? 0 : f <= 120 ? 1 : 2;
   }
 
+  // Visual altitude bands (background flavor). BGM still uses stageOf().
+  const MILESTONES = [
+    { floor: 10, key: 'ms_10' },
+    { floor: 25, key: 'ms_25' },
+    { floor: 50, key: 'ms_50', big: true },
+    { floor: 51, key: 'ms_51', big: true, zone: true },
+    { floor: 75, key: 'ms_75' },
+    { floor: 100, key: 'ms_100', big: true },
+    { floor: 120, key: 'ms_120' },
+    { floor: 121, key: 'ms_121', big: true, zone: true },
+    { floor: 150, key: 'ms_150' },
+    { floor: 175, key: 'ms_175' },
+    { floor: 200, key: 'ms_200', big: true },
+    { floor: 250, key: 'ms_250' },
+    { floor: 300, key: 'ms_300', big: true },
+    { floor: 350, key: 'ms_350', big: true, zone: true },
+    { floor: 400, key: 'ms_400' },
+    { floor: 500, key: 'ms_500', big: true },
+    { floor: 750, key: 'ms_750', big: true, zone: true },
+    { floor: 1000, key: 'ms_1000', big: true, zone: true },
+  ];
+
   const danger = () => Math.abs(lean) + wobble * 0.5;
 
   // ===================== TOWER COORDINATES =====================
@@ -1550,7 +1649,11 @@
     combo = 0;
     particles = [];
     floaters = [];
+    hudFloaters = [];
+    reachedMilestones = new Set();
+    lastMilestone = null;
     perfectFlash = 0;
+    altDay = altDusk = altDeep = altAurora = altNebula = altAbyss = 0;
     spawnTimer = 0;
     spawnMover();
   }
@@ -1699,7 +1802,7 @@
     }
 
     Sound.setStage(stageOf(floor));
-    if (floor === 51 || floor === 121 || floor % 50 === 0) Sound.fanfare();
+    triggerMilestones(floor);
 
     if (danger() >= 1) {
       startCollapse(Math.sign(lean) || Math.sign(dx) || 1, false);
@@ -1835,14 +1938,70 @@
     });
   }
 
+  function pushHudFloater({ text, life = 1.5, size = 22, color = '#FFE873', stroke = 'rgba(30,10,60,0.55)', y }) {
+    hudFloaters.push({
+      text,
+      x: W / 2,
+      y: y != null ? y : safeTop + H * 0.17,
+      vy: -S * 0.12,
+      life,
+      max: life,
+      size,
+      color,
+      stroke,
+    });
+  }
+
+  function triggerMilestones(floor) {
+    const hits = MILESTONES.filter((m) => m.floor === floor && !reachedMilestones.has(m.floor));
+    if (!hits.length) {
+      if (floor % 50 === 0 && floor > 0 && !reachedMilestones.has(floor)) {
+        Sound.fanfare();
+        reachedMilestones.add(floor);
+      }
+      return;
+    }
+    hits.forEach((m) => {
+      reachedMilestones.add(m.floor);
+      lastMilestone = m;
+      const big = !!m.big;
+      pushHudFloater({
+        text: t(m.key),
+        life: big ? 2.3 : 1.5,
+        size: Math.round(clamp(W * (big ? 0.055 : 0.045), big ? 18 : 15, big ? 28 : 22)),
+        color: m.zone ? '#FFD36A' : '#FFFFFF',
+        stroke: m.zone ? '#8A3A00' : 'rgba(20,10,50,0.55)',
+      });
+      if (big || m.zone) {
+        Sound.fanfare();
+        perfectFlash = Math.max(perfectFlash, m.zone ? 0.55 : 0.35);
+        // Particles live in world space (drawn under camera), so offset by cam.
+        burst(W / 2 + camX, safeTop + H * 0.28 + camY, m.zone ? '#FFB347' : '#8FE3FF', {
+          count: m.zone ? 40 : 28,
+          rings: m.zone ? 3 : 2,
+          palette: m.zone ? ['#FFB347', '#FFE45C', '#FFFFFF', '#FF9EC7'] : null,
+        });
+        cheer(m.zone ? 1 : 0.7);
+      } else if (floor % 50 === 0) {
+        Sound.fanfare();
+      }
+    });
+  }
+
   // ===================== UPDATE =====================
   function update(dt) {
     time += dt;
 
     // Background mix: transitions smoothly based on camera altitude (floors), menu screen shows evening starry sky
     const camFloor = isMenu() ? 0 : (baseTopY - H * CAM_ANCHOR - camY) / S;
+    altDay += (clamp((camFloor - 25) / 8, 0, 1) * (1 - clamp((camFloor - 50) / 6, 0, 1)) - altDay) * damp(1.6, dt);
     altSunset += (clamp((camFloor - 50) / 6, 0, 1) - altSunset) * damp(1.6, dt);
+    altDusk += (clamp((camFloor - 80) / 10, 0, 1) * (1 - clamp((camFloor - 120) / 6, 0, 1)) - altDusk) * damp(1.6, dt);
     altSpace += (clamp((camFloor - 120) / 6, 0, 1) - altSpace) * damp(1.6, dt);
+    altDeep += (clamp((camFloor - 200) / 40, 0, 1) - altDeep) * damp(1.4, dt);
+    altAurora += (clamp((camFloor - 350) / 40, 0, 1) - altAurora) * damp(1.3, dt);
+    altNebula += (clamp((camFloor - 500) / 50, 0, 1) - altNebula) * damp(1.2, dt);
+    altAbyss += (clamp((camFloor - 750) / 60, 0, 1) - altAbyss) * damp(1.1, dt);
     twilight += ((isMenu() ? 1 : 0) - twilight) * damp(1.6, dt);
     mixSunset = Math.max(altSunset, twilight * 0.65);
     mixSpace = Math.max(altSpace, twilight * 0.4);
@@ -1899,7 +2058,8 @@
     }
     floaters = floaters.filter((f) => f.life > 0);
 
-    if (altSpace > 0.5 && Math.random() < dt * 0.3) {
+    const starRate = 0.3 + altDeep * 0.25 + altNebula * 0.35 + altAbyss * 0.2;
+    if (altSpace > 0.5 && Math.random() < dt * starRate) {
       shootingStars.push({ x: rand(0, W), y: rand(0, H * 0.5), vx: -rand(300, 600), vy: rand(120, 260), life: 0.9, max: 0.9 });
     }
     for (const s of shootingStars) {
@@ -1908,6 +2068,12 @@
       s.y += s.vy * dt;
     }
     shootingStars = shootingStars.filter((s) => s.life > 0);
+
+    for (const f of hudFloaters) {
+      f.life -= dt;
+      f.y += f.vy * dt;
+    }
+    hudFloaters = hudFloaters.filter((f) => f.life > 0);
 
     flyerTimer -= dt;
     if (flyerTimer <= 0) {
@@ -2053,6 +2219,11 @@
     ctx.globalAlpha = 1;
     ctx.fillStyle = gradField;
     ctx.fillRect(0, 0, W, H);
+    if (altDay > 0.003) {
+      ctx.globalAlpha = altDay * 0.85;
+      ctx.fillStyle = gradDay;
+      ctx.fillRect(0, 0, W, H);
+    }
     if (mixSunset > 0.003) {
       ctx.globalAlpha = mixSunset;
       ctx.fillStyle = gradSunset;
@@ -2063,18 +2234,51 @@
       ctx.fillStyle = gradSpace;
       ctx.fillRect(0, 0, W, H);
     }
+    if (altDeep > 0.003) {
+      ctx.globalAlpha = altDeep * mixSpace;
+      ctx.fillStyle = gradDeep;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (altAurora > 0.003) {
+      ctx.globalAlpha = altAurora * 0.75;
+      ctx.fillStyle = gradAurora;
+      ctx.fillRect(0, 0, W, H);
+      // Soft aurora bands
+      ctx.globalAlpha = altAurora * 0.22;
+      for (let i = 0; i < 3; i++) {
+        const y = H * (0.18 + i * 0.16) + Math.sin(time * 0.7 + i) * S * 0.2;
+        const g = ctx.createLinearGradient(0, y, W, y + S);
+        g.addColorStop(0, 'rgba(80,255,180,0)');
+        g.addColorStop(0.5, i % 2 ? 'rgba(120,255,200,0.85)' : 'rgba(160,120,255,0.8)');
+        g.addColorStop(1, 'rgba(80,255,180,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, y, W, S * 0.9);
+      }
+    }
+    if (altNebula > 0.003) {
+      ctx.globalAlpha = altNebula * 0.8;
+      ctx.fillStyle = gradNebula;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (altAbyss > 0.003) {
+      ctx.globalAlpha = altAbyss * 0.9;
+      ctx.fillStyle = gradAbyss;
+      ctx.fillRect(0, 0, W, H);
+    }
     ctx.globalAlpha = 1;
   }
 
   function drawBackdrop() {
     // Stars
-    const starAlpha = Math.max(mixSpace, mixSunset * 0.25);
+    const starAlpha = Math.max(mixSpace, mixSunset * 0.25, altDusk * 0.45) * (1 + altDeep * 0.25 + altAbyss * 0.15);
     if (starAlpha > 0.01) {
       ctx.fillStyle = '#FFFFFF';
       for (const s of stars) {
         const y = (((s.y * H - camY * 0.04) % H) + H) % H;
-        ctx.globalAlpha = starAlpha * (0.45 + 0.55 * Math.sin(time * s.tw + s.ph) ** 2);
-        ctx.fillRect(s.x * W - s.r / 2, y - s.r / 2, s.r, s.r);
+        const tw = starAlpha * (0.45 + 0.55 * Math.sin(time * s.tw + s.ph) ** 2);
+        ctx.globalAlpha = Math.min(1, tw * (altAbyss > 0.4 ? 0.7 + s.r * 0.15 : 1));
+        const rr = s.r * (1 + altNebula * 0.35);
+        ctx.fillRect(s.x * W - rr / 2, y - rr / 2, rr, rr);
       }
       ctx.globalAlpha = 1;
     }
@@ -2173,11 +2377,17 @@
   const flyerY = (f) => f.y + (f.cam0 - camY) * f.par;
 
   function spawnFlyers() {
-    const zone = altSpace > 0.5 ? 'space' : altSunset > 0.5 ? 'sunset' : 'sky';
+    const zone = altAbyss > 0.45 || altNebula > 0.45 || altAurora > 0.45 || altDeep > 0.45 || altSpace > 0.5
+      ? 'space'
+      : altSunset > 0.5
+        ? 'sunset'
+        : 'sky';
     const table = {
-      sky: [['bird', 4], ['plane', 2], ['skydiver', 2], ['balloon', 1]],
-      sunset: [['bird', 4], ['plane', 2], ['balloon', 2], ['skydiver', 1]],
-      space: [['satellite', 3], ['ufo', 3]],
+      sky: [['bird', 4], ['plane', 2], ['skydiver', altDay > 0.3 ? 3 : 2], ['balloon', 1]],
+      sunset: [['bird', 3], ['plane', 2], ['balloon', 3], ['skydiver', 1]],
+      space: altNebula > 0.4 || altAbyss > 0.4
+        ? [['ufo', 4], ['satellite', 2]]
+        : [['satellite', 3], ['ufo', 3]],
     }[zone];
     let r = Math.random() * table.reduce((sum, [, w]) => sum + w, 0);
     const type = table.find(([, w]) => (r -= w) < 0)[0];
@@ -2643,6 +2853,19 @@
     }
   }
 
+  function drawHudFloaters() {
+    for (const f of hudFloaters) {
+      const p = 1 - f.life / f.max;
+      const scale = 1 + 0.35 * Math.max(0, 1 - p * 5);
+      ctx.save();
+      ctx.globalAlpha = clamp(f.life / (f.max * 0.35), 0, 1);
+      ctx.translate(f.x, f.y);
+      ctx.scale(scale, scale);
+      drawText(f.text, 0, 0, f.size, f.color, { stroke: f.stroke, weight: 900, maxWidth: W * 0.86 });
+      ctx.restore();
+    }
+  }
+
   function muteButton() {
     const r = 21;
     return { x: W - r - 14, y: safeTop + r + 12, r };
@@ -2933,7 +3156,10 @@
     els.shareEmoji.textContent = resultAnimalEmoji();
     els.shareFloor.textContent = t('floor', { n: finalScore });
     els.shareMode.textContent = `${m.icon} ${mt.name}`;
-    els.shareLine.textContent = finalScore > 0 ? t('shareLine') : t('shareLineZero');
+    const milestoneLine = lastMilestone ? t(lastMilestone.key) : '';
+    els.shareLine.textContent = finalScore > 0
+      ? (milestoneLine || t('shareLine'))
+      : t('shareLineZero');
   }
 
   function buildSharePayload() {
@@ -3169,6 +3395,7 @@
     else if (state === STATE.SELECT) drawSelect();
     else if (state === STATE.PLAYING) drawHUD();
     else drawGameOver();
+    drawHudFloaters();
     if (perfectFlash > 0) {
       ctx.fillStyle = `rgba(255, 235, 160, ${0.22 * perfectFlash})`;
       ctx.fillRect(0, 0, W, H);

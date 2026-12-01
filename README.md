@@ -10,7 +10,7 @@ Made for kids to play in portrait mode on a phone with a single tap.
 - Watch the animal block slide left and right, then **tap the screen** to drop it.
 - Land on the center of the block below for a **Perfect!** — the wobbling tower steadies.
 - Stack off-center and the tower leans. Lean too far and it all comes crashing down.
-- Floors 1–50 are the meadow, 51–120 are sunset, and 121+ are space. The higher you go, the faster it gets.
+- Background shifts as you climb: morning/day meadow (1–50), sunset/dusk (51–120), then orbit → deep space → aurora → nebula → abyss (121–1000+). Milestone toasts celebrate key floors along the way.
 
 ## Difficulty modes
 
