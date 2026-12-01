@@ -1762,13 +1762,17 @@
     faller = null;
     Sound.animal(n % 12);
 
+    const animalIdx = n % 12;
     if (perfect) {
       combo++;
       lean *= 0.45;
       wobble *= 0.35;
       Sound.perfect(combo);
       const fx = perfectFx(combo);
-      burst(landX, landY + S * 0.4, COLORS[n % 12], fx);
+      const ap = animalPalette(animalIdx);
+      fx.palette = (fx.palette || [COLORS[animalIdx], '#FFE45C', '#FFFFFF']).concat(ap).slice(0, 6);
+      burst(landX, landY + S * 0.4, COLORS[animalIdx], fx);
+      animalLandFx(animalIdx, landX, landY + S * 0.35, 1.15);
       floaters.push({
         text: fx.text,
         x: landX, y: landY - S * 0.9, vy: -S * fx.rise, life: fx.life, max: fx.life,
@@ -1793,6 +1797,7 @@
         wobble = (wobble + Math.abs(e) * 0.22 * s) * 0.9;
       }
       Sound.land();
+      animalLandFx(animalIdx, landX, landY + S * 0.35, 0.95);
       if (Math.abs(dx) < GOOD_TOL * BW * mode().perfect) {
         floaters.push({
           text: t('good'), x: landX, y: landY - S * 0.9, vy: -S * 0.6, life: 0.8, max: 0.8,
@@ -1907,18 +1912,23 @@
     const count = opts.count || 28;
     const rings = opts.rings || 1;
     const palette = opts.palette || [color, '#FFE45C', '#FFFFFF', '#FF9EC7', '#8FE3FF'];
+    const shape = opts.shape || null;
+    const lift = opts.lift != null ? opts.lift : 2;
+    const spread = opts.spread || 1;
     for (let i = 0; i < count; i++) {
       const a = rand(0, TAU);
-      const sp = rand(S * 1.5, S * (4.2 + Math.min(3, count / 18)));
+      const sp = rand(S * 1.5, S * (4.2 + Math.min(3, count / 18))) * spread;
       particles.push({
         x, y,
         vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp - S * 2,
-        life: rand(0.6, 1.15), max: 1.15,
+        vy: Math.sin(a) * sp - S * lift,
+        life: rand(0.55, 1.15), max: 1.15,
         color: palette[i % palette.length],
         size: rand(S * 0.05, S * (0.1 + Math.min(0.06, count * 0.001))),
-        star: i % 2 === 0,
+        star: shape ? shape === 'star' : i % 2 === 0,
+        shape: shape && shape !== 'star' ? shape : null,
         rot: rand(0, TAU), vr: rand(-6, 6),
+        grav: opts.grav != null ? opts.grav : 8,
       });
     }
     for (let r = 0; r < rings; r++) {
@@ -1929,6 +1939,108 @@
         max: 0.45 + r * 0.12,
         color: palette[r % palette.length],
       });
+    }
+  }
+
+  function animalPalette(idx) {
+    const c = COLORS[idx % 12];
+    const extras = [
+      ['#FFFFFF', '#B7A8E8'], // rat
+      ['#EFE6D4', '#C2B59A'], // ox
+      ['#FF7A3A', '#FFE08A'], // tiger
+      ['#FFB7C8', '#FFFFFF'], // rabbit
+      ['#6FE3FF', '#B8FFD6'], // dragon
+      ['#9BE36A', '#E7FF9A'], // snake
+      ['#FFCF8A', '#A56B3C'], // horse
+      ['#FFFFFF', '#FFE9F2'], // sheep
+      ['#E2B089', '#8B5A3C'], // monkey
+      ['#FFE29A', '#FF8F5A'], // rooster
+      ['#FFD7A0', '#8FD3FF'], // dog
+      ['#FF9EBA', '#FFE0EA'], // pig
+    ][idx % 12];
+    return [c, ...extras];
+  }
+
+  // Cartoon land accents per zodiac animal (visual only; SFX stay synthesized).
+  function animalLandFx(idx, x, y, amplify = 1) {
+    const palette = animalPalette(idx);
+    const a = Math.max(0.6, amplify);
+    const push = (opts) => {
+      burst(x, y, palette[0], {
+        count: Math.round((opts.count || 16) * a),
+        rings: opts.rings || 1,
+        palette,
+        shape: opts.shape,
+        lift: opts.lift,
+        spread: opts.spread,
+        grav: opts.grav,
+      });
+    };
+    switch (idx % 12) {
+      case 0: // Rat — quick violet sparks
+        push({ count: 14, shape: 'star', lift: 2.4, spread: 1.15, rings: 1 });
+        break;
+      case 1: // Ox — heavy dust puff
+        push({ count: 20, shape: 'dot', lift: 1.1, spread: 0.85, grav: 12, rings: 1 });
+        break;
+      case 2: // Tiger — slash streaks
+        push({ count: 18, shape: 'slash', lift: 2.0, spread: 1.25, rings: 1 });
+        break;
+      case 3: // Rabbit — petals
+        push({ count: 16, shape: 'petal', lift: 2.2, spread: 1.05, rings: 1 });
+        break;
+      case 4: // Dragon — rising mint stream
+        push({ count: 22, shape: 'star', lift: 2.8, spread: 0.9, rings: 2 });
+        for (let i = 0; i < Math.round(6 * a); i++) {
+          particles.push({
+            x: x + rand(-S * 0.15, S * 0.15), y,
+            vx: rand(-S * 0.4, S * 0.4), vy: -rand(S * 2.5, S * 4.5),
+            life: rand(0.5, 0.9), max: 0.9, color: palette[i % palette.length],
+            size: rand(S * 0.04, S * 0.09), shape: 'dot', rot: 0, vr: 0, grav: 3,
+          });
+        }
+        break;
+      case 5: // Snake — sideways hiss dots
+        push({ count: 12, shape: 'dot', lift: 1.3, spread: 1.4, grav: 5, rings: 1 });
+        for (const dir of [-1, 1]) {
+          for (let i = 0; i < Math.round(4 * a); i++) {
+            particles.push({
+              x, y,
+              vx: dir * rand(S * 2, S * 4.5), vy: rand(-S * 0.8, S * 0.4),
+              life: rand(0.35, 0.7), max: 0.7, color: palette[i % palette.length],
+              size: rand(S * 0.03, S * 0.07), shape: 'dot', rot: 0, vr: 0, grav: 4,
+            });
+          }
+        }
+        break;
+      case 6: // Horse — forward dust kick
+        push({ count: 18, shape: 'slash', lift: 1.6, spread: 1.2, rings: 1 });
+        break;
+      case 7: // Sheep — soft fluff
+        push({ count: 16, shape: 'fluff', lift: 1.5, spread: 0.95, grav: 6, rings: 1 });
+        break;
+      case 8: // Monkey — cocoa confetti
+        push({ count: 20, shape: 'petal', lift: 2.1, spread: 1.2, rings: 1 });
+        break;
+      case 9: // Rooster — upward feathers
+        push({ count: 14, shape: 'petal', lift: 2.6, spread: 0.8, rings: 1 });
+        for (let i = 0; i < Math.round(5 * a); i++) {
+          particles.push({
+            x: x + rand(-S * 0.2, S * 0.2), y,
+            vx: rand(-S * 0.5, S * 0.5), vy: -rand(S * 3, S * 5),
+            life: rand(0.45, 0.85), max: 0.85, color: palette[i % palette.length],
+            size: rand(S * 0.05, S * 0.1), shape: 'petal', rot: rand(0, TAU), vr: rand(-8, 8), grav: 5,
+          });
+        }
+        break;
+      case 10: // Dog — biscuit bounce dots
+        push({ count: 16, shape: 'dot', lift: 2.0, spread: 1.1, rings: 1 });
+        break;
+      case 11: // Pig — strawberry puff hearts-ish
+        push({ count: 18, shape: 'fluff', lift: 1.8, spread: 1.0, rings: 2 });
+        break;
+      default:
+        push({ count: 14, rings: 1 });
     }
   }
 
@@ -2044,10 +2156,10 @@
       if (p.ring) {
         p.r += S * 6 * dt;
       } else {
-        p.vy += S * 8 * dt;
+        p.vy += S * (p.grav != null ? p.grav : 8) * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.rot += p.vr * dt;
+        p.rot += (p.vr || 0) * dt;
       }
     }
     particles = particles.filter((p) => p.life > 0);
@@ -2826,7 +2938,26 @@
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, TAU);
         ctx.stroke();
-      } else if (p.star) {
+      } else if (p.shape === 'slash') {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1.5, p.size * 0.7);
+        ctx.beginPath();
+        ctx.moveTo(p.x - Math.cos(p.rot) * p.size * 2, p.y - Math.sin(p.rot) * p.size * 2);
+        ctx.lineTo(p.x + Math.cos(p.rot) * p.size * 2, p.y + Math.sin(p.rot) * p.size * 2);
+        ctx.stroke();
+      } else if (p.shape === 'petal') {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, p.size * 1.5, p.size * 0.7, p.rot, 0, TAU);
+        ctx.fill();
+      } else if (p.shape === 'fluff') {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 1.2, 0, TAU);
+        ctx.arc(p.x + p.size * 0.7, p.y - p.size * 0.2, p.size * 0.85, 0, TAU);
+        ctx.arc(p.x - p.size * 0.55, p.y + p.size * 0.15, p.size * 0.8, 0, TAU);
+        ctx.fill();
+      } else if (p.star || p.shape === 'star') {
         ctx.fillStyle = p.color;
         starPath(ctx, p.x, p.y, p.size * 1.6, p.size * 0.7, p.rot);
         ctx.fill();
